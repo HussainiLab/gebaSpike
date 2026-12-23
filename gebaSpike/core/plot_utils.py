@@ -2,7 +2,19 @@ import pyqtgraph as pg
 from PyQt5 import QtCore, QtGui, QtWidgets
 import numpy as np
 from pyqtgraph.exporters import ImageExporter
+from pyqtgraph.graphicsItems import ROI
 from .default_parameters import feature_spike_opacity
+
+
+def _segment_hover_event(self, ev, original=ROI._PolyLineSegment.hoverEvent):
+    """Since pyqtgraph 0.13, a line also claims the next mouse drag at the moment that the mouse leaves it. If the mouse
+    jumps (Remote Desktop, touch screens), the next line that the user draws would then be ignored."""
+    if ev.isExit():
+        return ROI.LineSegmentROI.hoverEvent(self, ev)
+    return original(self, ev)
+
+
+ROI._PolyLineSegment.hoverEvent = _segment_hover_event
 
 
 def get_channel_color(cell_number):

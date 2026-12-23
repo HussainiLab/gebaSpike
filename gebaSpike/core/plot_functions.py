@@ -581,6 +581,16 @@ def plot_session(self):
                     time.sleep(0.1)
                 return
 
+        if len(self.cut_data) != self.tetrode_data.shape[1]:
+            # the cut file belongs to another tetrode or session
+            filename = self.cut_filename.text()
+            self.reset_parameters()
+            self.choice = None
+            self.LogError.signal.emit('InvalidCut!%s' % filename)
+            while self.choice is None:
+                time.sleep(0.1)
+            return
+
         self.tetrode_data_loaded = True
 
         keep_responding(self, 'calculating the features')
