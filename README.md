@@ -12,6 +12,13 @@ Use Python 3.10 or newer, in an environment of its own:
 
 The original 2020 version is kept under the tag `v1.1.0`. It needs older libraries: Python 3.9, `pyqtgraph==0.11.1` and `numpy==1.23.5` work.
 
+# Automatic cleaning (prototype)
+Trims the most suspicious spikes from every cluster without opening the GUI:
+
+    gebaspike-clean session.1 session_1.cut --percent 10
+
+It writes a new `_cleaned.cut` file and a report, never changes the input files, and flags clusters that look like two cells instead of cutting them. The percentage is your choice: check the result in the GUI.
+
 # Project Documentation
 [![gebaSpike: Tutorial](https://geba.s3.amazonaws.com/media/projects/gebaspike-python-spike-sorting-software-tintaxona-data/geba_title.png)](https://www.youtube.com/watch?v=QBGdaNWtnZg)
 

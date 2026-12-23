@@ -19,6 +19,8 @@ setuptools.setup(
     long_description_content_type="text/markdown",
     url="https://github.com/GeoffBarrett/gebaSpike.git",
     packages=pkgs,
+    py_modules=['gebaspike_clean'],
+    entry_points={'console_scripts': ['gebaspike-clean=gebaspike_clean:main']},
     install_requires=
     [
         'pyqtgraph>=0.13',
