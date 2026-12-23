@@ -46,6 +46,7 @@ It cleans every pair `session.N` + `session_N.cut`, writes `session_N_cleaned.cu
 | `--copy-data` | with `--out-dir`: also copies the tetrode, .set, .pos and .eeg files, so that the sessions open there (.clu files are not made) |
 | `--jobs 4` | cleans four tetrodes at the same time (default 2) |
 | `--only-if-better` | leaves a cluster as it was if its isolation distance would not rise |
+| `--stitched` | for sessions that were joined, sorted as one and split again: cleans all sessions in a folder together, so each unit gets one decision and one cut. The report shows its spikes and removed spikes per session. Not for sessions that were sorted separately |
 | `--list` | only shows what would be cleaned |
 
 For ConSort, install it in ConSort's environment with `pip install --no-deps .`

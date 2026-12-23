@@ -18,7 +18,7 @@ spikes counted as noise. The "random" columns are the mean of 10 random cuts of 
 To clean many sessions at once, use gebaspike-clean-all.
 Needs numpy and scipy.
 """
-import argparse, csv, os, sys
+import argparse, csv, os, re, sys
 import numpy as np
 from scipy.stats import chi2
 
@@ -27,7 +27,8 @@ from spike_cleaning import MODES, looks_like_two_cells, pc_space, quality_space,
 MIN_SPIKES = 300      # smaller clusters are not cut
 COLUMNS = ('cluster', 'action', 'spikes_in', 'blank', 'repeat_copies', 'removed', 'spikes_out',
            'isolation_before', 'isolation_after', 'isolation_random', 'l_ratio_before', 'l_ratio_after', 'l_ratio_random',
-           'refractory_before', 'refractory_after', 'refractory_random', 'merge_valley', 'percent', 'mode')
+           'refractory_before', 'refractory_after', 'refractory_random', 'merge_valley', 'percent', 'mode',
+           'spikes_by_session', 'removed_by_session')
 
 
 def read_tetrode(path):
@@ -100,12 +101,46 @@ def refractory(t):
     return 100 * (np.diff(np.sort(t)) < .002).mean() if len(t) > 1 else np.nan
 
 
+def channel_gains(tetrode):
+    """Gains of the four channels from the .set file next to the tetrode file; None if there is none."""
+    stem, k = os.path.splitext(tetrode)
+    try:
+        text = open(stem + '.set', encoding='latin1').read()
+        return np.array([float(re.search(rf'^gain_ch_{4 * (int(k[1:]) - 1) + c}\s+(\S+)', text, re.M)[1]) for c in range(4)])
+    except (OSError, TypeError, ValueError):
+        return None
+
+
+def read_sessions(tetrodes, cuts):
+    """One tetrode over several sessions that were sorted together: times follow each other, 10 s apart."""
+    T, W, C, S, start, reference = [], [], [], [], 0, None
+    for i, (a, b) in enumerate(zip(tetrodes, cuts)):
+        t, w, rate = read_tetrode(a)
+        cut = read_cut(b)
+        if len(cut) != len(t):
+            sys.exit(f'{b} has {len(cut)} spikes but the tetrode file has {len(t)}.')
+        if len(tetrodes) > 1:               # the same spike looks larger in a session with a higher gain
+            g = channel_gains(a)
+            if g is not None and (g > 0).all():
+                reference = g if reference is None else reference
+                if not np.allclose(g, reference):
+                    w = w * (reference / g)[None, :, None].astype(np.float32)
+        T.append(t + start)
+        W.append(w)
+        C.append(cut)
+        S.append(np.full(len(t), i))
+        start += (t.max() if len(t) else 0) + 10
+    return np.concatenate(T), np.concatenate(W), rate, np.concatenate(C), np.concatenate(S)
+
+
 def clean(tetrode, cut_path, percent=10, mode='combined', cut_flagged=False, only_if_better=False):
-    """Clean one tetrode. Returns the new cluster numbers and one report row per cluster. Writes nothing."""
-    t, w, rate = read_tetrode(tetrode)
-    cut = read_cut(cut_path)
-    if len(cut) != len(t):
-        sys.exit(f'The .cut file has {len(cut)} spikes but the tetrode file has {len(t)}.')
+    """Clean one tetrode. Returns the new cluster numbers and one report row per cluster. Writes nothing.
+
+    With lists of files, the sessions were sorted together and are cleaned as one; the new cluster numbers then come as
+    a list, one array per session.
+    """
+    several = not isinstance(tetrode, str)
+    t, w, rate, cut, session = read_sessions(tetrode if several else [tetrode], cut_path if several else [cut_path])
     if not (cut > 0).any():
         sys.exit('No clusters above 0 in this file.')
     rng, rng2 = np.random.default_rng(0), np.random.default_rng(1)
@@ -120,6 +155,8 @@ def clean(tetrode, cut_path, percent=10, mode='combined', cut_flagged=False, onl
     for u in np.unique(cut[cut > 0]):
         q = np.where(base == u)[0]
         r = dict.fromkeys(COLUMNS, '')
+        if several:
+            r['spikes_by_session'] = '/'.join(str(((cut == u) & (session == i)).sum()) for i in range(len(tetrode)))
         r.update(cluster=u, spikes_in=int((cut == u).sum()), blank=int((blank & (cut == u)).sum()),
                  repeat_copies=int((dup & (cut == u)).sum()), removed=0, spikes_out=len(q), percent=percent, mode=mode)
         rows.append(r)
@@ -158,7 +195,9 @@ def clean(tetrode, cut_path, percent=10, mode='combined', cut_flagged=False, onl
             r.update(removed=n, spikes_out=len(keep), action='cut, but looks like two cells' if two else 'cut')
         if not r['removed']:            # nothing was changed, so there is no "after"
             r.update({k: '' for k in COLUMNS if k.endswith(('_after', '_random'))})
-    return new, rows
+        elif several:
+            r['removed_by_session'] = '/'.join(str((session[drop] == i).sum()) for i in range(len(tetrode)))
+    return ([new[session == i] for i in range(len(tetrode))] if several else new), rows
 
 
 def write_report(path, rows):

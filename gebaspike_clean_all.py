@@ -6,7 +6,9 @@
 Takes every pair  session.N + session_N.cut  and cleans it as gebaspike-clean does. Original files are never changed.
 Without --out-dir, session_N_cleaned.cut and session_N_cleaned_report.csv are written next to the originals.
 With --out-dir, nothing is written in FOLDER: the same subfolders are made there, with the .cut files under their
-original names. Add --copy-data to copy the tetrode, .set, .pos and .eeg files too, so that they open as sessions.
+original names. Sessions that were stitched and sorted as one, and then split again, must be cleaned with --stitched:
+all sessions in the same folder are then cleaned as one, so a unit gets one decision and one cut for the whole day.
+Do not use it for sessions that were sorted separately. Add --copy-data to copy the tetrode, .set, .pos and .eeg files too, so that they open as sessions.
 Run it again after a stop or a new sort: finished tetrodes are skipped. A bad file is reported and the rest goes on.
 cleaning_summary.csv lists every cluster with its quality before and after.
 """
@@ -43,11 +45,17 @@ def find(root, skip=None):
     return sorted(jobs)
 
 
-def one(job, target, stem, options, copy):
-    """Clean one tetrode. The .cut file appears last and only when it is complete."""
-    folder, name, k = job
-    cut = os.path.join(folder, f'{name}_{k}.cut')
-    new, rows = clean(os.path.join(folder, f'{name}.{k}'), cut, **options)
+def one(job, target, stems, options, copy, stitched):
+    """Clean one tetrode. The .cut files appear last and only when they are complete."""
+    folder, names, k = job
+    tetrodes, cuts = [os.path.join(folder, f'{n}.{k}') for n in names], [os.path.join(folder, f'{n}_{k}.cut') for n in names]
+    news, rows = clean(tetrodes, cuts, **options) if stitched else clean(tetrodes[0], cuts[0], **options)
+    for name, stem, new in zip(names, stems, news if stitched else [news]):
+        write(folder, name, k, target, stem, new, rows, copy)
+    return rows
+
+
+def write(folder, name, k, target, stem, new, rows, copy):
     os.makedirs(target, exist_ok=True)
     out, report = os.path.join(target, stem + '.cut'), os.path.join(target, stem + '_report.csv')
     for p in (out, report):
@@ -62,7 +70,6 @@ def one(job, target, stem, options, copy):
                     shutil.copyfile(os.path.join(folder, f), os.path.join(target, f))
     os.replace(report + '.part', report)
     os.rename(out + '.part', out)
-    return rows
 
 
 def num(rows, key):
@@ -91,6 +98,7 @@ def main():
     ap.add_argument('--out-dir', help='write here and nothing in FOLDER')
     ap.add_argument('--copy-data', action='store_true', help='with --out-dir: copy the session files too')
     ap.add_argument('--jobs', type=int, default=2, help='tetrodes at the same time (default 2; about 1.5 GB of memory each)')
+    ap.add_argument('--stitched', action='store_true', help='sessions in one folder were sorted together: clean them as one')
     ap.add_argument('--list', action='store_true', help='only show what would be cleaned')
     add_options(ap)
     a = ap.parse_args()
@@ -109,14 +117,21 @@ def main():
     options = dict(percent=a.percent, mode=a.mode, cut_flagged=a.cut_flagged, only_if_better=a.only_if_better)
 
     def keep(job, new):
-        rows.extend(dict(session=os.path.join(show(job[0]), job[1]), tetrode=job[2], **r) for r in new)
+        rows.extend(dict(session=os.path.join(show(job[0]), ' + '.join(job[1])), tetrode=job[2], **r) for r in new)
 
-    for job in find(root, dest):
-        folder, name, k = job
+    groups = {}
+    for folder, name, k in find(root, dest):
+        groups.setdefault((folder, k) if a.stitched else (folder, k, name), []).append(name)
+    for key, names in groups.items():
+        folder, k = key[:2]
+        job = (folder, names, k)
         target = os.path.join(dest, show(folder)) if dest else folder
-        stem = f'{name}_{k}' if dest else f'{name}_{k}_cleaned'
-        out, report = os.path.join(target, stem + '.cut'), os.path.join(target, stem + '_report.csv')
-        if os.path.exists(out):
+        stems = [f'{n}_{k}' if dest else f'{n}_{k}_cleaned' for n in names]
+        outs = [os.path.join(target, x + '.cut') for x in stems]
+        report = os.path.join(target, stems[0] + '_report.csv')
+        if any(map(os.path.exists, outs)) and not all(map(os.path.exists, outs)):
+            failed.append((show(outs[0]), 'only some sessions of this day were cleaned; delete their cleaned files and run again'))
+        elif os.path.exists(outs[0]):
             skipped += 1
             if os.path.exists(report):
                 with open(report, newline='') as f:
@@ -124,12 +139,12 @@ def main():
                 keep(job, old)
                 other += any((float(r.get('percent') or -1) != a.percent or r.get('mode') != a.mode) for r in old)
         else:
-            todo.append((job, target, stem, options, a.copy_data))
+            todo.append((job, target, stems, options, a.copy_data, a.stitched))
     print(f'{len(todo)} tetrodes to clean, {skipped} already done.', flush=True)
     if other:
         print(f'Note: {other} of those were cleaned earlier with another percentage or mode and stay as they are.')
     if a.list:
-        print('\n'.join('  ' + show(os.path.join(j[0][0], j[0][1] + '.' + j[0][2])) for j in todo))
+        print('\n'.join('  ' + show(os.path.join(j[0][0], ' + '.join(j[0][1]) + '.' + j[0][2])) for j in todo))
         return
     start = time.time()
     with ProcessPoolExecutor(max(1, a.jobs)) as pool:
@@ -140,7 +155,7 @@ def main():
                 new, error = r.result()
             except Exception as e:
                 new, error = None, f'{type(e).__name__}: {e}'
-            label = show(os.path.join(job[0], job[1] + '.' + job[2]))
+            label = show(os.path.join(job[0], ' + '.join(job[1]) + '.' + job[2]))
             if error:
                 failed.append((label, error))
                 print(f'[{i}/{len(todo)}] FAILED {label}: {error}', flush=True)
@@ -166,6 +181,8 @@ def main():
         print('Every cluster:', path.replace('\\\\?\\', ''))
     print(f'{(time.time() - start) / 60:.1f} minutes.')
     if failed:
+        for label, error in failed:
+            print('Not cleaned:', label, '-', error)
         sys.exit(f'{len(failed)} tetrodes failed; run the same command again to retry them.')
 
 
