@@ -19,7 +19,7 @@ import time
 import numpy as np
 
 
-version = "1.2.0"
+version = "1.2.1"
 
 
 class MainWindow(QtWidgets.QWidget):
@@ -328,6 +328,9 @@ class MainWindow(QtWidgets.QWidget):
 
         vers_label = QtWidgets.QLabel(f"gebaSpike V{version}")
 
+        # tells the user what to do next, and what the program is busy with
+        self.status_label = QtWidgets.QLabel("Choose a .set file to begin.")
+
         # --------- Create the Buttons at the bottom of the Main Window ------------- #
 
         button_layout = QtWidgets.QHBoxLayout()
@@ -358,11 +361,12 @@ class MainWindow(QtWidgets.QWidget):
 
         main_window_layout = QtWidgets.QVBoxLayout()
 
-        layout_order = [filename_grid_layout, spike_parameter_layout, plot_layout, button_layout, vers_label]
+        layout_order = [filename_grid_layout, spike_parameter_layout, self.status_label, plot_layout, button_layout,
+                        vers_label]
         # do you want to add stretch to the widgets/layouts within the layout order?
-        add_Stretch = [False, False, False, False, False]
+        add_Stretch = [False, False, False, False, False, False]
         # do you want to center the widgets/layouts within the layout order?
-        align_center = [True, True, True, True, False]
+        align_center = [True, True, False, True, True, False]
 
         # ---------------- add all the layouts and widgets to the Main Window's layout ------------ #
 
@@ -383,6 +387,11 @@ class MainWindow(QtWidgets.QWidget):
         self.setLayout(main_window_layout)  # defining the layout of the Main Window
 
         self.show()  # shows the window
+
+    def set_status(self, text):
+        """Shows a message above the plots straight away, even if the program is about to be busy."""
+        self.status_label.setText(text)
+        self.status_label.repaint()
 
     def addPopup(self, cell):
         """
@@ -706,6 +715,20 @@ class MainWindow(QtWidgets.QWidget):
 
         :return:
         """
+        self.set_status("Reading and plotting tetrode %s. This can take a while, and the window will not respond "
+                        "until it is done..." % self.tetrode_cb.currentText())
+        self.plot_current_tetrode()
+        if len(self.unit_plots) > 0:
+            self.set_status("Plotted tetrode %s." % self.plotted_tetrode)
+        else:
+            self.set_status("Nothing was plotted.")
+
+    def plot_current_tetrode(self):
+        """
+        This method will check the chosen files and plot the current tetrode.
+
+        :return:
+        """
 
         # validate the cut filename
         cut_valid, error_raised = validate_cut(self, self.filename.text(), self.cut_filename.text())
@@ -907,6 +930,13 @@ class MainWindow(QtWidgets.QWidget):
 
         # set the cut_filename
         self.set_cut_filename()
+
+        if len(added_tetrodes) == 0:
+            self.set_status("No tetrode with a matching .cut or .clu file was found next to this .set file, "
+                            "so there is nothing to plot.")
+        else:
+            self.set_status("Found %d tetrode(s) with a cut file. Choose a tetrode, then press Plot."
+                            % len(added_tetrodes))
 
 
 def launch_gui():
