@@ -3,4 +3,3 @@ pyqtgraph>=0.13
 numpy
 scipy
 matplotlib
-PyOpenGL

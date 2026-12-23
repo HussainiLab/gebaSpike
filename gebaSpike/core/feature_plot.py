@@ -1,7 +1,5 @@
 from .feature_functions import CreateFeatures
-from .default_parameters import openGL, gridLines, feature_spike_size
 from .plot_utils import get_spike_colors
-import pyqtgraph.opengl as gl
 import numpy as np
 
 feature_name_map = {
@@ -58,84 +56,15 @@ def plot_features(self):
 
     feature_list = [feature for feature in feature_list if feature != 'None']
 
-    for channel in np.arange(self.n_channels):
-        Zaxis = False
-        data = None
-        if len(feature_list) > 2:
-            # 3d graph
-            feature_x = feature_list[0]
-            X = self.feature_data[feature_x][:, channel]
+    if len(feature_list) < 2:
+        self.feature_win.clear()
+        return
 
-            feature_y = feature_list[1]
-            Y = self.feature_data[feature_y][:, channel]
+    if self.spike_colors is None:
+        get_spike_colors(self)
 
-            feature_z = feature_list[2]
-            Z = self.feature_data[feature_z][:, channel]
+    # the panel shows one channel, the last one, as it always has
+    channel = self.n_channels - 1
+    data = np.column_stack([self.feature_data[feature][:, channel] for feature in feature_list])
 
-            Zaxis = True
-
-            data = np.vstack((X, Y, Z))
-        elif len(feature_list) <= 1:
-            return
-        else:
-            # 2d graph
-            feature_x = feature_list[0]
-            X = self.feature_data[feature_x][:, channel]
-            feature_y = feature_list[1]
-            Y = self.feature_data[feature_y][:, channel]
-            feature_z = ''
-            data = np.vstack((X, Y))
-
-        if openGL:
-            # --------------- this is if we want to use the open gl 3d plots ---------------------------- #
-
-            # Add the axis lines to the plot to provide users with orientation
-            if gridLines:
-
-                startx = np.amin(X)
-                starty = np.amin(Y)
-
-                if Zaxis:
-                    startz = np.amin(Z)
-                else:
-                    startz = 0
-
-                if self.xline is None:
-                    self.xline = gl.GLLinePlotItem(pos=np.array([[startx, starty, startz], [np.amax(X), starty, startz]]),
-                                                   color=(1, 0, 0, 1), width=2, antialias=True)
-                    self.glViewWidget.addItem(self.xline)
-                else:
-                    self.xline.setData(pos=np.array([[startx, starty, startz], [np.amax(X), starty, startz]]),
-                                       color=(1, 0, 0, 1), width=2, antialias=True)
-
-                if self.yline is None:
-                    self.yline = gl.GLLinePlotItem(pos=np.array([[startx, starty, startz], [startx, np.amax(Y), startz]]),
-                                                   color=(0, 1, 0, 1), width=2, antialias=True)
-                    self.glViewWidget.addItem(self.yline)
-                else:
-                    self.yline.setData(pos=np.array([[startx, starty, startz], [startx, np.amax(Y), startz]]),
-                                       color=(0, 1, 0, 1), width=2, antialias=True)
-
-                if Zaxis:
-                    if self.zline is None:
-                        self.zline = gl.GLLinePlotItem(pos=np.array([[startx, starty, startz], [startx, starty, np.amax(Z)]]),
-                                                       color=(0, 0, 1, 1), width=2, antialias=True)
-                        self.glViewWidget.addItem(self.zline)
-                    else:
-                        self.zline.setData(pos=np.array([[startx, starty, startz], [startx, starty, np.amax(Z)]]),
-                                           color=(0, 0, 1.0, 0.5), width=2, antialias=True)
-                        self.zline.show()
-                else:
-                    if self.zline is not None:
-                        self.zline.hide()
-
-            if self.spike_colors is None:
-                get_spike_colors(self)
-
-            if self.scatterItem is not None:
-                self.scatterItem.setData(pos=data.T, color=self.spike_colors,
-                                         size=feature_spike_size)
-            else:
-                self.scatterItem = gl.GLScatterPlotItem(pos=data.T, color=self.spike_colors,
-                                                        size=feature_spike_size)
-                self.glViewWidget.addItem(self.scatterItem)
+    self.feature_win.set_data(data, self.spike_colors, feature_list)

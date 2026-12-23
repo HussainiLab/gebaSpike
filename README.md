@@ -14,7 +14,6 @@ Use an environment of its own, for example with conda:
     python -m gebaSpike
 
 The first start can take a while. The PyQt5 versions are the tested ones.
-If the 3D panel causes trouble with your graphics card, start with `python -m gebaSpike --no3d`.
 
 The original 2020 version is kept under the tag `v1.1.0`. It needs older libraries: Python 3.9, `pyqtgraph==0.11.1` and `numpy==1.23.5` work.
 

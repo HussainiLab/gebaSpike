@@ -2,25 +2,24 @@ import sys
 import faulthandler
 import pyqtgraph as pg
 from PyQt5 import QtCore, QtGui, QtWidgets
-from pyqtgraph.widgets.MatplotlibWidget import MatplotlibWidget
 from core.gui_utils import validate_session, Communicate, validate_cut, find_tetrodes
-from core.default_parameters import project_name, default_filename, defaultXAxis, defaultYAxis, defaultZAxis, openGL, \
-    default_move_channel, max_spike_plots, alt_action_button
+from core.default_parameters import project_name, default_filename, defaultXAxis, defaultYAxis, defaultZAxis, \
+    feature_spike_size, default_move_channel, max_spike_plots, alt_action_button
 # from core.Tint_Matlab import find_tetrodes
 from core.plot_functions import plot_session, cut_cell, get_index_from_roi
 from core.waveform_cut_functions import moveToChannel, maxSpikesChange
 from core.undo import undo_function
 from core.feature_plot import feature_name_map
+from core.feature_view import FeatureView
 from core.PopUpCutting import PopUpCutWindow
 from core.writeCut import write_cut, write_clu
-import pyqtgraph.opengl as gl
 import os
 import json
 import time
 import numpy as np
 
 
-version = "1.2.2"
+version = "1.2.3"
 
 
 class MainWindow(QtWidgets.QWidget):
@@ -70,8 +69,6 @@ class MainWindow(QtWidgets.QWidget):
         self.cut_data_loaded = False
         self.cut_data_original = None
         self.spike_times = None
-        self.scatterItem = None
-        self.glViewWidget = None
         self.feature_plot_added = False
         self.samples_per_spike = None
 
@@ -84,10 +81,6 @@ class MainWindow(QtWidgets.QWidget):
         self.unit_drag_lines = {}
         self.active_ROI = []
         self.unit_data = {}
-
-        self.xline = None
-        self.yline = None
-        self.zline = None
 
         self.max_spike_plots = None
 
@@ -307,23 +300,13 @@ class MainWindow(QtWidgets.QWidget):
                 spike_parameter_layout.addWidget(widget, 0, QtCore.Qt.AlignCenter)
                 spike_parameter_layout.addStretch(1)
 
-        if openGL:
-            self.feature_win = pg.GraphicsLayoutWidget()
-            feature_win_layout = QtWidgets.QGridLayout()
-            self.feature_win.setLayout(feature_win_layout)
-            self.glViewWidget = gl.GLViewWidget()
-            self.glViewWidget.setBackgroundColor('k')
-
-            feature_win_layout.addWidget(self.glViewWidget)
-        else:
-            self.feature_win = MatplotlibWidget()
-            self.feature_win.toolbar.hide()  # hide the toolbar
+        self.feature_win = FeatureView(point_size=feature_spike_size)
 
         self.unit_win = pg.GraphicsLayoutWidget()
 
         plot_layout = QtWidgets.QHBoxLayout()
         for _object in [self.feature_win, self.unit_win]:
-            plot_layout.addWidget(_object)
+            plot_layout.addWidget(_object, 1)
 
         # ------------------------------------ version information -------------------------------------------------
 
@@ -676,10 +659,7 @@ class MainWindow(QtWidgets.QWidget):
 
         :return:
         """
-        if hasattr(self, 'scatterItem'):
-            if self.scatterItem is not None:
-                self.glViewWidget.removeItem(self.scatterItem)
-                self.scatterItem = None
+        self.feature_win.clear()
         self.unit_win.clear()
 
     def choose_cut_filename(self):

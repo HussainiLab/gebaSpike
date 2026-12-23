@@ -1,5 +1,5 @@
 import setuptools
-version = '1.2.2'
+version = '1.2.3'
 
 with open("README.md", "r") as fh:
     long_description = fh.read()
@@ -28,7 +28,6 @@ setuptools.setup(
         'matplotlib',
         'numpy',
         'scipy',
-        'PyOpenGL',
     ],
     package_data={'gebaSpike': ['img/*.png']},
     classifiers=[

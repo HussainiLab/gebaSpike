@@ -1,4 +1,3 @@
-import sys
 from PyQt5 import QtCore
 
 project_name = 'gebaSpike'
@@ -8,11 +7,6 @@ default_filename = 'Choose a filename!'
 defaultXAxis = 'PC1'
 defaultYAxis = 'PC2'
 defaultZAxis = 'PC3'
-
-# openGL = False
-openGL = '--no3d' not in sys.argv  # start with: python -m gebaSpike --no3d
-
-gridLines = True
 
 feature_spike_size = 2
 feature_spike_opacity = 0.5
