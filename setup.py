@@ -1,5 +1,5 @@
 import setuptools
-version = '1.2.5'
+version = '1.3.0'
 
 with open("README.md", "r") as fh:
     long_description = fh.read()
@@ -29,7 +29,7 @@ setuptools.setup(
         'numpy',
         'scipy',
     ],
-    package_data={'gebaSpike': ['img/*.png']},
+    package_data={'gebaSpike': ['img/*.png'], 'spike_cleaning': ['*.txt']},
     classifiers=[
         "Programming Language :: Python :: 3",
         "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",

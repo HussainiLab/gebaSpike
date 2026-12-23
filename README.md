@@ -30,7 +30,33 @@ Trims the most suspicious spikes from every cluster without opening the GUI:
 
     gebaspike-clean session.1 session_1.cut --percent 10
 
-It writes a new `_cleaned.cut` file and a report, never changes the input files, and flags clusters that look like two cells instead of cutting them. The percentage is your choice: check the result in the GUI.
+It writes a new `_cleaned.cut` file and a report and never changes the input files. The percentage is your choice: the scores say which spikes are the most suspicious, not how many are wrong. A clean cluster loses real spikes. Check the result in the GUI.
+
+`--mode` chooses how the spikes are picked:
+
+| Mode | Picks spikes that |
+|---|---|
+| limits | leave upper and lower limits near the peak and trough |
+| neighbors | sit closer to other clusters than to their own |
+| standard | stand out by limits or neighbors |
+| trained | look like those that an expert removed by hand (one person's cuts, mouse entorhinal tetrodes) |
+| combined (default) | stand out on average over limits, neighbors and trained |
+
+Clusters that look like two cells are flagged and left alone, unless you add `--cut-flagged`. The check misses some merged clusters, so no flag is no proof of a single cell.
+
+From Python, with any number of channels:
+
+    from spike_cleaning import suspicion, looks_like_two_cells
+    score = suspicion(own, other)     # waveforms: spikes x channels x samples; high = suspicious
+
+# Phy plugin (prototype)
+Tested with Phy 2.1.0 on Linux.
+
+1. In the Python environment of Phy: `pip install --no-deps <folder of gebaSpike>`
+2. Start Phy once, so that it makes the folder `.phy` in your home folder. Copy `phy_plugin/gebaspike_phy.py` to `.phy/plugins` (make that folder if it is missing).
+3. Add this line at the end of `.phy/phy_config.py`: `c.TemplateGUI.plugins = ['GebaSpikePlugin']`. The file needs its line `c.Plugins.dirs = [...]` too, which Phy writes itself.
+
+Select a cluster and press Alt+C, then enter a percentage and, if you like, a mode (`10` or `10 neighbors`). Those spikes move to a new cluster; Ctrl+Z puts them back. Alt+M says whether the cluster looks like two cells. The plugin needs the raw data named in `params.py`; without them it uses `pc_features.npy` and the neighbors mode only.
 
 # Project Documentation
 [![gebaSpike: Tutorial](https://geba.s3.amazonaws.com/media/projects/gebaspike-python-spike-sorting-software-tintaxona-data/geba_title.png)](https://www.youtube.com/watch?v=QBGdaNWtnZg)

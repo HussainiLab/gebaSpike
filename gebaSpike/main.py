@@ -19,7 +19,7 @@ import time
 import numpy as np
 
 
-version = "1.2.5"
+version = "1.3.0"
 
 
 class MainWindow(QtWidgets.QWidget):

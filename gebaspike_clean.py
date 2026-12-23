@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
 """Clean TINT/Axona clusters without a GUI. Prototype.
 
-    gebaspike-clean session.1 session_1.cut [--percent 10] [--out session_1_cleaned.cut]
+    gebaspike-clean session.1 session_1.cut [--percent 10] [--mode combined] [--out session_1_cleaned.cut]
 
 For each cluster (cluster 0 is left alone):
   1. blank waveforms and repeat copies of a spike within the cluster go to cluster 0
-  2. clusters that look like two cells are flagged and not cut
-  3. the most suspicious spikes (--percent of the cluster) go to cluster 0. A spike is suspicious
-     if it leaves the upper/lower limits near the peak and trough, or if it sits closer to
-     other clusters' spikes than to its own.
+  2. clusters that look like two cells are flagged and not cut (unless --cut-flagged)
+  3. the most suspicious spikes (--percent of the cluster) go to cluster 0. --mode says how they are chosen:
+       limits     spikes that leave upper/lower limits near the peak and trough
+       neighbors  spikes that sit closer to other clusters than to their own
+       trained    like the spikes that an expert removed by hand
+       combined   the average of these three
+       standard   limits and neighbors together (the only mode of version 1.2)
 Writes a new .cut file and a .csv report. Input files are never changed.
 Needs numpy and scipy.
 """
 import argparse, csv, os, sys
 import numpy as np
-from scipy.cluster.vq import kmeans2
-from scipy.ndimage import gaussian_filter
-from scipy.spatial import cKDTree
-from scipy.stats import chi2, rankdata
+from scipy.stats import chi2
+
+from spike_cleaning import MODES, looks_like_two_cells, pc_space, quality_space, suspicion
 
 MIN_SPIKES = 300      # smaller clusters are not cut
-MERGE_VALLEY = 0.7    # dip between two halves, as a share of the lower peak; below this = flagged
-MAX_SAMPLE = 15000    # spikes used on each side of the neighbour comparison
 
 
 def read_tetrode(path):
@@ -83,69 +83,6 @@ def repeat_copies(t, w, cut, rate):
     return dup
 
 
-def limit_score(W):
-    """How far a spike leaves median +/- spread near the peak and trough of the large channels."""
-    M = np.median(W, 0)
-    S = np.maximum(1.4826 * np.median(np.abs(W - M), 0), 3.)
-    pk = M.max(1)
-    mask = np.zeros(M.shape, bool)
-    for c in (np.where(pk >= .5 * pk.max())[0] if pk.max() > 0 else range(4)):
-        for s in (int(M[c].argmax()), int(M[c][10:].argmin()) + 10):
-            mask[c, max(0, s - 4):s + 5] = True
-    return np.abs((W - M) / S)[:, mask].max(1)
-
-
-def pc_space(w):
-    F = []
-    for c in range(4):
-        x = w[:, c] - w[:, c].mean(0)
-        F.append(x @ np.linalg.eigh(x.T @ x)[1][:, -3:])
-    F = np.hstack(F).astype(float)
-    return F / np.maximum(F.std(0), 1e-9)
-
-
-def quality_space(w):
-    E = np.sqrt((w ** 2).mean(2))
-    F = [E]
-    for c in range(4):
-        x = w[:, c] / np.maximum(E[:, c:c + 1], 1e-6)
-        x = x - x.mean(0)
-        F.append((x @ np.linalg.eigh(x.T @ x)[1][:, -1])[:, None])
-    return np.hstack(F).astype(float)
-
-
-def neighbour_score(own, other, rng, k=15):
-    a = own if len(own) <= MAX_SAMPLE else own[rng.choice(len(own), MAX_SAMPLE, False)]
-    b = other if len(other) <= MAX_SAMPLE else other[rng.choice(len(other), MAX_SAMPLE, False)]
-    if len(b) < k:
-        return np.zeros(len(own))
-    return np.log(cKDTree(a).query(own, k + 1)[0][:, -1] + 1e-6) - np.log(cKDTree(b).query(own, k)[0][:, -1] + 1e-6)
-
-
-def merge_valley(W, rng):
-    """1 = one lump; near 0 = two well separated lumps."""
-    A = W.reshape(len(W), -1)
-    A = A - A.mean(0)
-    s = A[rng.choice(len(A), min(4000, len(A)), False)]
-    X = A @ np.linalg.eigh(s.T @ s)[1][:, -6:]
-    best = 1.
-    for seed in range(5):
-        for Y in (X[:, -2:], X[:, -4:], X / np.maximum(X.std(0), 1e-9)):
-            l = kmeans2(Y, 2, minit='++', seed=seed, iter=40)[1]
-            a, b = X[l == 0], X[l == 1]
-            if min(len(a), len(b)) < .05 * len(X):
-                continue
-            y = X @ (np.linalg.pinv((np.cov(a.T) + np.cov(b.T)) / 2) @ (a.mean(0) - b.mean(0)))
-            lo, hi = sorted([np.median(y[l == 0]), np.median(y[l == 1])])
-            g = np.linspace(lo - .5 * (hi - lo), hi + .5 * (hi - lo), 80)
-            h = gaussian_filter(np.histogram(y, g)[0].astype(float), 2)
-            c = (g[1:] + g[:-1]) / 2
-            j = np.arange(len(h))[np.searchsorted(c, lo):np.searchsorted(c, hi) + 1]
-            v = j[h[j].argmin()]
-            best = min(best, h[v] / max(min(h[:v + 1].max(), h[v:].max()), 1e-9))
-    return best
-
-
 def isolation(A, N):
     d = N - A.mean(0)
     m = np.einsum('ij,jk,ik->i', d, np.linalg.pinv(np.cov(A.T)), d)
@@ -157,6 +94,8 @@ def main():
     ap.add_argument('tetrode')
     ap.add_argument('cut')
     ap.add_argument('--percent', type=float, default=10, help='share of each cluster to remove (default 10)')
+    ap.add_argument('--mode', choices=MODES, default='combined', help='how to choose the spikes (default combined)')
+    ap.add_argument('--cut-flagged', action='store_true', help='also cut clusters that look like two cells')
     ap.add_argument('--out', help='new .cut file (default: <cut>_cleaned.cut)')
     a = ap.parse_args()
     if not 0 <= a.percent <= 50:
@@ -194,21 +133,19 @@ def main():
         near = np.searchsorted(ts, t[o])
         gap = np.minimum(np.abs(t[o] - ts[np.clip(near, 0, len(ts) - 1)]), np.abs(t[o] - ts[np.clip(near - 1, 0, len(ts) - 1)]))
         o = o[gap >= 0.0008]
-        v = merge_valley(w[q], rng)
-        r['merge_valley'] = round(float(v), 2)
-        if v < MERGE_VALLEY:
+        two, v = looks_like_two_cells(w[q], rng)
+        r['merge_valley'] = round(v, 2)
+        if two and not a.cut_flagged:
             r['action'] = 'looks like two cells, not cut: re-split by hand'
             rows.append(r)
             continue
-        rank = lambda s: rankdata(s) / len(s)
-        L, K = rank(limit_score(w[q])), rank(neighbour_score(P[q], P[o], rng))
-        s = np.maximum(L, K) + 1e-3 * (L + K) + 1e-9 * rng.random(len(q))
+        s = suspicion(w[q], w[o], a.mode, rng, (P[q], P[o], F[q]))
         n = int(round(a.percent / 100 * len(q)))
         order = np.argsort(s)
         keep, drop = q[order[:len(q) - n]], q[order[len(q) - n:]]
         new[drop] = 0
         b, c = isolation(F[q], F[o]), isolation(F[keep], np.vstack([F[o], F[drop]]))
-        r.update(removed=n, spikes_out=len(keep), action='cut', isolation_before=round(b[0], 2), isolation_after=round(c[0], 2),
+        r.update(removed=n, spikes_out=len(keep), action='cut, but looks like two cells' if two else 'cut', isolation_before=round(b[0], 2), isolation_after=round(c[0], 2),
                  l_ratio_before=round(b[1], 3), l_ratio_after=round(c[1], 3))
         rows.append(r)
     write_cut(out, new, os.path.splitext(os.path.basename(a.cut))[0])
@@ -218,7 +155,7 @@ def main():
         wr = csv.DictWriter(f, rows[0].keys())
         wr.writeheader()
         wr.writerows(rows)
-    print(f'{len(rows)} clusters: {sum(r["action"] == "cut" for r in rows)} cut, '
+    print(f'{len(rows)} clusters: {sum(r["removed"] > 0 for r in rows)} cut, '
           f'{sum("two cells" in r["action"] for r in rows)} flagged as possible merges.')
     print('Wrote', out, 'and', report)
 
