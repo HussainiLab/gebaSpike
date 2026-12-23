@@ -54,7 +54,7 @@ class CustomViewBox(pg.ViewBox):
             return
         menu = self.getMenu()
         pos = ev.screenPos()
-        menu.popup(QtCore.QPoint(pos.x(), pos.y()))
+        menu.popup(QtCore.QPoint(int(pos.x()), int(pos.y())))
 
     def getMenu(self):
         """
@@ -79,8 +79,8 @@ class CustomViewBox(pg.ViewBox):
         # the item you wish to export
 
         if 'GraphicsLayoutWidget' in str(self.item):
-            # get the main plot which occurs at row=1, and column=0
-            plotitem = self.item.getItem(0, 0)
+            # the plot that was clicked
+            plotitem = self.parentItem()
             # turn off the infinite line marking where the cursor is
             # self.window.mouse_vLine.hide()
 

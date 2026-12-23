@@ -17,6 +17,14 @@ The first start can take a while. The PyQt5 versions are the tested ones.
 
 The original 2020 version is kept under the tag `v1.1.0`. It needs older libraries: Python 3.9, `pyqtgraph==0.11.1` and `numpy==1.23.5` work.
 
+# Mouse and keys
+| Do this | To |
+|---|---|
+| Right click a cell (or shift + left click) | open it in its own window, one channel at a time |
+| Drag a line across the waveforms, then press ` or the middle mouse button | cut the spikes that cross the line |
+| Shift + right click a cell (right click in its own window) | save its figure |
+| Drag, scroll or double click the feature panel | rotate, zoom or reset it |
+
 # Automatic cleaning (prototype)
 Trims the most suspicious spikes from every cluster without opening the GUI:
 

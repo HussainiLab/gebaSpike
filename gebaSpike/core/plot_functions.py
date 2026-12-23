@@ -642,10 +642,29 @@ def drag(self, index, ev=None):
         pg.ViewBox.mouseDragEvent(self.vb[index], ev)
 
 
+def open_popup(self, index):
+    """Opens the cell in its own window (PopUpCutWindow), where it can be cut channel by channel."""
+    cell = get_cell_from_index(self, index)
+
+    if cell not in self.PopUpCutWindow.keys():
+        # this cell does not have a popup window, create one
+        self.addPopup(cell)
+    else:
+        # reset the data for this cell
+        self.PopUpCutWindow[cell].reset_data()  # clears any old data that might have been on the popup
+
+    popup = self.PopUpCutWindow[cell]
+    popup.plot(index, cell)
+    if popup.isMinimized():
+        popup.showNormal()
+    popup.raise_()
+    popup.activateWindow()  # so that the cutting key works straight away
+
+
 def mouse_click_event(self, index, ev=None):
     """
-    This function will override the mouse click event. If the user shift + left mouse clicks on a plot, this will
-    launch the PopUpCutWindow (stored as self.PopUpCutWindow), so the user can have a better look at the data.
+    This function will override the mouse click event. If the user right clicks (or shift + left clicks) on a plot, this
+    will launch the PopUpCutWindow (stored as self.PopUpCutWindow), so the user can have a better look at the data.
 
     If the user middle mouse click it will initiate a cutting of the cell. For this to work the user must have
     had the ROI line intersecting with the data on the plot. It will calculate the slope of the ROI line and
@@ -662,30 +681,17 @@ def mouse_click_event(self, index, ev=None):
     # determine if the user used any modifiers (shift, ctrl, etc).
     modifiers = QtWidgets.QApplication.keyboardModifiers()
 
-    if ev.button() == QtCore.Qt.RightButton:
-        # open menu
+    right, left = ev.button() == QtCore.Qt.RightButton, ev.button() == QtCore.Qt.LeftButton
+    shift = modifiers == QtCore.Qt.ShiftModifier
+
+    if (right and not shift) or (left and shift):
+        # open this cell in its own window
+        ev.accept()
+        open_popup(self, index)
+
+    elif right or left:
+        # shift + right click opens the menu
         pg.ViewBox.mouseClickEvent(self.vb[index], ev)
-
-    elif ev.button() == QtCore.Qt.LeftButton:
-        # we want to make sure the user shift + left clicks to initiate the pop up, check that the modifier is a
-        # shift modifier.
-        if modifiers == QtCore.Qt.ShiftModifier:
-            # then you will launch the popup
-
-            cell = get_cell_from_index(self, index)
-
-            if cell not in self.PopUpCutWindow.keys():
-                # this cell does not have a popup window, create one
-                self.addPopup(cell)
-            else:
-                # reset the data for this cell
-                self.PopUpCutWindow[cell].reset_data()  # clears any old data that might have been on the popup
-            self.PopUpCutWindow[cell].plot(index, get_cell_from_index(self, index))  # needs index, cell as inputs
-            self.PopUpCutWindow[cell].raise_()
-
-        else:
-            # hopefully drag event
-            pg.ViewBox.mouseClickEvent(self.vb[index], ev)
 
     elif ev.button() == QtCore.Qt.MiddleButton:
         # then we will accept the changes

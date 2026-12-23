@@ -19,7 +19,7 @@ import time
 import numpy as np
 
 
-version = "1.2.3"
+version = "1.2.4"
 
 
 class MainWindow(QtWidgets.QWidget):
@@ -707,7 +707,8 @@ class MainWindow(QtWidgets.QWidget):
             self.unit_win.setUpdatesEnabled(True)
             faulthandler.cancel_dump_traceback_later()
         if len(self.unit_plots) > 0:
-            self.set_status("Plotted tetrode %s." % self.plotted_tetrode)
+            self.set_status("Plotted tetrode %s. Right click a cell to open it in its own window. To cut, drag a line "
+                            "across the waveforms, then press ` or the middle mouse button." % self.plotted_tetrode)
         else:
             self.set_status("Nothing was plotted.")
 
