@@ -1,4 +1,5 @@
 import sys
+import faulthandler
 import pyqtgraph as pg
 from PyQt5 import QtCore, QtGui, QtWidgets
 from pyqtgraph.widgets.MatplotlibWidget import MatplotlibWidget
@@ -19,7 +20,7 @@ import time
 import numpy as np
 
 
-version = "1.2.1"
+version = "1.2.2"
 
 
 class MainWindow(QtWidgets.QWidget):
@@ -715,9 +716,16 @@ class MainWindow(QtWidgets.QWidget):
 
         :return:
         """
-        self.set_status("Reading and plotting tetrode %s. This can take a while, and the window will not respond "
-                        "until it is done..." % self.tetrode_cb.currentText())
-        self.plot_current_tetrode()
+        # if this takes over 30 seconds, print in the console what the program is doing, to find out why
+        if sys.stderr is not None:
+            faulthandler.dump_traceback_later(30)
+        # draw the cells once at the end, redrawing all of them after each new cell is slow
+        self.unit_win.setUpdatesEnabled(False)
+        try:
+            self.plot_current_tetrode()
+        finally:
+            self.unit_win.setUpdatesEnabled(True)
+            faulthandler.cancel_dump_traceback_later()
         if len(self.unit_plots) > 0:
             self.set_status("Plotted tetrode %s." % self.plotted_tetrode)
         else:
@@ -944,6 +952,10 @@ def launch_gui():
     This function will launch the gebaSpike GUI
     :return:
     """
+
+    # if a library crashes, print where in the console instead of closing without a word
+    if sys.stderr is not None:
+        faulthandler.enable()
 
     # need to create QApplication object for PyQt5 to work
     app = QtWidgets.QApplication(sys.argv)

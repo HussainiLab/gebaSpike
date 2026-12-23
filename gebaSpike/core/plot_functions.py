@@ -398,6 +398,7 @@ def plot_units(self):
         self.unit_positions[(row, col)] = index
 
         cell = unique_cells[index]
+        keep_responding(self, 'drawing cell %d of %d' % (index + 1, n_cells))
 
         self.unit_plots[index] = [self.unit_win.addPlot(row=row, col=col,
                                                         viewBox=CustomViewBox(self, self.unit_win)), cell]
@@ -490,6 +491,13 @@ def plot_units(self):
     self.unit_cols = cols
 
 
+def keep_responding(self, step):
+    """Shows the current step and lets the window redraw, so that Windows does not mark it as 'Not Responding'.
+    Clicks and keys wait until the plotting is done."""
+    self.set_status('Tetrode %s: %s...' % (self.tetrode_cb.currentText(), step))
+    QtWidgets.QApplication.processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
+
+
 def plot_session(self):
 
     self.reset_parameters()
@@ -524,6 +532,7 @@ def plot_session(self):
             if os.path.exists(tetrode_filename):
 
                 if self.tetrode_data_loaded is False:
+                    keep_responding(self, 'reading the spikes')
 
                     ts, ch1, ch2, ch3, ch4, spikeparams = getspikes(tetrode_filename)
                     if self.tetrode_data is None:
@@ -574,10 +583,13 @@ def plot_session(self):
 
         self.tetrode_data_loaded = True
 
+        keep_responding(self, 'calculating the features')
         load_features(self)
 
+        keep_responding(self, 'drawing the features')
         plot_features(self)
 
+        keep_responding(self, 'drawing the cells')
         plot_units(self)
 
 

@@ -1,3 +1,4 @@
+import sys
 from PyQt5 import QtCore
 
 project_name = 'gebaSpike'
@@ -9,7 +10,7 @@ defaultYAxis = 'PC2'
 defaultZAxis = 'PC3'
 
 # openGL = False
-openGL = True
+openGL = '--no3d' not in sys.argv  # start with: python -m gebaSpike --no3d
 
 gridLines = True
 

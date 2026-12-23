@@ -1,5 +1,5 @@
 import numpy as np
-from sklearn.decomposition import PCA
+import weakref
 
 
 def feature_Energy(data):
@@ -30,13 +30,25 @@ def feature_Energy(data):
 
 def feature_WavePCX_scikit(data, iPC=1):
 
-    outputs = np.zeros((data.shape[0], data.shape[1]))
-    for i, channel_data in enumerate(data):
-        pca = PCA(n_components=iPC)
-        principalComponents = pca.fit_transform(channel_data)
-        outputs[i, :] = principalComponents[:, iPC-1]
+    # the components of the latest data are kept, so that PC1, PC2 and PC3 need one calculation instead of three
+    if _latest_pca['data'] is None or _latest_pca['data']() is not data:
+        _latest_pca['scores'] = [pca_scores(channel_data) for channel_data in data]
+        _latest_pca['data'] = weakref.ref(data)
 
-    return outputs.T
+    return np.array([scores[:, iPC-1] for scores in _latest_pca['scores']]).T
+
+
+_latest_pca = {'data': None, 'scores': None}
+
+
+def pca_scores(waveforms, n_components=4):
+    """Projects the waveforms (spikes x samples) on their first principal components. The values, including their
+    signs, are those that scikit-learn's PCA gives."""
+    centered = waveforms - np.mean(waveforms, axis=0)
+    _, vectors = np.linalg.eigh(np.dot(centered.T, centered))
+    vectors = vectors[:, ::-1][:, :n_components]  # eigh sorts from small to large
+    signs = np.sign(vectors[np.argmax(np.abs(vectors), axis=0), np.arange(vectors.shape[1])])
+    return np.dot(centered, vectors * signs)
 
 
 def feature_WavePCX(data, iPC=1, norm=False):
