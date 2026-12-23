@@ -32,6 +32,24 @@ Trims the most suspicious spikes from every cluster without opening the GUI:
 
 It writes a new `_cleaned.cut` file and a report and never changes the input files. The percentage is your choice: the scores say which spikes are the most suspicious, not how many are wrong. A clean cluster loses real spikes. Check the result in the GUI.
 
+The report gives isolation distance, L-ratio and the percent of intervals under 2 ms before and after, and for random cuts of the same size. Removed spikes count as noise.
+
+To clean all sorted tetrodes in a folder and its subfolders, for example after a ConSort batch:
+
+    gebaspike-clean-all FOLDER
+
+It cleans every pair `session.N` + `session_N.cut`, writes `session_N_cleaned.cut` next to it, and lists all clusters in `cleaning_summary.csv`. Finished tetrodes are skipped, so the same command continues after a stop or a new sort.
+
+| Option | Does |
+|---|---|
+| `--out-dir OTHER` | writes nothing in FOLDER; makes the same subfolders in OTHER, with the .cut files under their original names |
+| `--copy-data` | with `--out-dir`: also copies the tetrode, .set, .pos and .eeg files, so that the sessions open there (.clu files are not made) |
+| `--jobs 4` | cleans four tetrodes at the same time (default 2) |
+| `--only-if-better` | leaves a cluster as it was if its isolation distance would not rise |
+| `--list` | only shows what would be cleaned |
+
+For ConSort, install it in ConSort's environment with `pip install --no-deps .`
+
 `--mode` chooses how the spikes are picked:
 
 | Mode | Picks spikes that |

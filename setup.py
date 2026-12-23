@@ -1,5 +1,5 @@
 import setuptools
-version = '1.3.0'
+version = '1.4.0'
 
 with open("README.md", "r") as fh:
     long_description = fh.read()
@@ -19,8 +19,9 @@ setuptools.setup(
     long_description_content_type="text/markdown",
     url="https://github.com/GeoffBarrett/gebaSpike.git",
     packages=pkgs,
-    py_modules=['gebaspike_clean'],
-    entry_points={'console_scripts': ['gebaspike-clean=gebaspike_clean:main']},
+    py_modules=['gebaspike_clean', 'gebaspike_clean_all'],
+    entry_points={'console_scripts': ['gebaspike-clean=gebaspike_clean:main',
+                                      'gebaspike-clean-all=gebaspike_clean_all:main']},
     install_requires=
     [
         'pyqtgraph>=0.13',

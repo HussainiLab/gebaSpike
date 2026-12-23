@@ -13,6 +13,9 @@ For each cluster (cluster 0 is left alone):
        combined   the average of these three
        standard   limits and neighbors together (the only mode of version 1.2)
 Writes a new .cut file and a .csv report. Input files are never changed.
+The report gives isolation distance, L-ratio and the percent of intervals under 2 ms before and after, with removed
+spikes counted as noise. The "random" columns are the mean of 10 random cuts of the same size.
+To clean many sessions at once, use gebaspike-clean-all.
 Needs numpy and scipy.
 """
 import argparse, csv, os, sys
@@ -22,6 +25,9 @@ from scipy.stats import chi2
 from spike_cleaning import MODES, looks_like_two_cells, pc_space, quality_space, suspicion
 
 MIN_SPIKES = 300      # smaller clusters are not cut
+COLUMNS = ('cluster', 'action', 'spikes_in', 'blank', 'repeat_copies', 'removed', 'spikes_out',
+           'isolation_before', 'isolation_after', 'isolation_random', 'l_ratio_before', 'l_ratio_after', 'l_ratio_random',
+           'refractory_before', 'refractory_after', 'refractory_random', 'merge_valley', 'percent', 'mode')
 
 
 def read_tetrode(path):
@@ -89,27 +95,20 @@ def isolation(A, N):
     return (np.sort(m)[len(A) - 1] if len(m) >= len(A) else np.nan), chi2.sf(m, A.shape[1]).sum() / len(A)
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('tetrode')
-    ap.add_argument('cut')
-    ap.add_argument('--percent', type=float, default=10, help='share of each cluster to remove (default 10)')
-    ap.add_argument('--mode', choices=MODES, default='combined', help='how to choose the spikes (default combined)')
-    ap.add_argument('--cut-flagged', action='store_true', help='also cut clusters that look like two cells')
-    ap.add_argument('--out', help='new .cut file (default: <cut>_cleaned.cut)')
-    a = ap.parse_args()
-    if not 0 <= a.percent <= 50:
-        sys.exit('--percent must be between 0 and 50.')
-    out = a.out or os.path.splitext(a.cut)[0] + '_cleaned.cut'
-    report = os.path.splitext(out)[0] + '_report.csv'
-    for p in (out, report):
-        if os.path.exists(p):
-            sys.exit(f'{p} already exists; choose another --out.')
-    t, w, rate = read_tetrode(a.tetrode)
-    cut = read_cut(a.cut)
+def refractory(t):
+    """Percent of intervals under 2 ms."""
+    return 100 * (np.diff(np.sort(t)) < .002).mean() if len(t) > 1 else np.nan
+
+
+def clean(tetrode, cut_path, percent=10, mode='combined', cut_flagged=False, only_if_better=False):
+    """Clean one tetrode. Returns the new cluster numbers and one report row per cluster. Writes nothing."""
+    t, w, rate = read_tetrode(tetrode)
+    cut = read_cut(cut_path)
     if len(cut) != len(t):
         sys.exit(f'The .cut file has {len(cut)} spikes but the tetrode file has {len(t)}.')
-    rng = np.random.default_rng(0)
+    if not (cut > 0).any():
+        sys.exit('No clusters above 0 in this file.')
+    rng, rng2 = np.random.default_rng(0), np.random.default_rng(1)
     new = cut.copy()
     blank = (w == 0).all((1, 2))
     dup = repeat_copies(t, w, cut, rate) & ~blank
@@ -120,12 +119,12 @@ def main():
     base, rows = new.copy(), []
     for u in np.unique(cut[cut > 0]):
         q = np.where(base == u)[0]
-        r = dict(cluster=u, spikes_in=int((cut == u).sum()), blank=int((blank & (cut == u)).sum()),
-                 repeat_copies=int((dup & (cut == u)).sum()), removed=0, spikes_out=len(q), action='', merge_valley='',
-                 isolation_before='', isolation_after='', l_ratio_before='', l_ratio_after='')
+        r = dict.fromkeys(COLUMNS, '')
+        r.update(cluster=u, spikes_in=int((cut == u).sum()), blank=int((blank & (cut == u)).sum()),
+                 repeat_copies=int((dup & (cut == u)).sum()), removed=0, spikes_out=len(q), percent=percent, mode=mode)
+        rows.append(r)
         if len(q) < MIN_SPIKES:
             r['action'] = 'too few spikes, not cut'
-            rows.append(r)
             continue
         # spikes of other clusters, minus any that are copies of this cluster's spikes
         o = np.where((base != u) & ~blank & ~dup)[0]
@@ -135,26 +134,64 @@ def main():
         o = o[gap >= 0.0008]
         two, v = looks_like_two_cells(w[q], rng)
         r['merge_valley'] = round(v, 2)
-        if two and not a.cut_flagged:
-            r['action'] = 'looks like two cells, not cut: re-split by hand'
-            rows.append(r)
-            continue
-        s = suspicion(w[q], w[o], a.mode, rng, (P[q], P[o], F[q]))
-        n = int(round(a.percent / 100 * len(q)))
+        n = int(round(percent / 100 * len(q)))
+        s = suspicion(w[q], w[o], mode, rng, (P[q], P[o], F[q]))
         order = np.argsort(s)
         keep, drop = q[order[:len(q) - n]], q[order[len(q) - n:]]
-        new[drop] = 0
         b, c = isolation(F[q], F[o]), isolation(F[keep], np.vstack([F[o], F[drop]]))
-        r.update(removed=n, spikes_out=len(keep), action='cut, but looks like two cells' if two else 'cut', isolation_before=round(b[0], 2), isolation_after=round(c[0], 2),
-                 l_ratio_before=round(b[1], 3), l_ratio_after=round(c[1], 3))
-        rows.append(r)
-    write_cut(out, new, os.path.splitext(os.path.basename(a.cut))[0])
-    if not rows:
-        sys.exit('No clusters above 0 in this file.')
-    with open(report, 'x', newline='') as f:
+        chance = []
+        for _ in range(10):
+            z = rng2.permutation(len(q))
+            k, d = q[z[:len(q) - n]], q[z[len(q) - n:]]
+            chance.append((*isolation(F[k], np.vstack([F[o], F[d]])), refractory(t[k])))
+        chance = np.mean(chance, 0)
+        r.update(isolation_before=round(b[0], 3), isolation_after=round(c[0], 3), isolation_random=round(chance[0], 3),
+                 l_ratio_before=round(b[1], 4), l_ratio_after=round(c[1], 4), l_ratio_random=round(chance[1], 4),
+                 refractory_before=round(refractory(t[q]), 4), refractory_after=round(refractory(t[keep]), 4),
+                 refractory_random=round(chance[2], 4))
+        if two and not cut_flagged:
+            r['action'] = 'looks like two cells, not cut: re-split by hand'
+        elif only_if_better and not c[0] > b[0]:
+            r['action'] = 'isolation distance does not rise, not cut'
+        elif n:
+            new[drop] = 0
+            r.update(removed=n, spikes_out=len(keep), action='cut, but looks like two cells' if two else 'cut')
+        if not r['removed']:            # nothing was changed, so there is no "after"
+            r.update({k: '' for k in COLUMNS if k.endswith(('_after', '_random'))})
+    return new, rows
+
+
+def write_report(path, rows):
+    with open(path, 'x', newline='') as f:
         wr = csv.DictWriter(f, rows[0].keys())
         wr.writeheader()
         wr.writerows(rows)
+
+
+def add_options(ap):
+    ap.add_argument('--percent', type=float, default=10, help='share of each cluster to remove (default 10)')
+    ap.add_argument('--mode', choices=MODES, default='combined', help='how to choose the spikes (default combined)')
+    ap.add_argument('--cut-flagged', action='store_true', help='also cut clusters that look like two cells')
+    ap.add_argument('--only-if-better', action='store_true', help='leave a cluster as it was if its isolation distance would not rise')
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('tetrode')
+    ap.add_argument('cut')
+    add_options(ap)
+    ap.add_argument('--out', help='new .cut file (default: <cut>_cleaned.cut)')
+    a = ap.parse_args()
+    if not 0 <= a.percent <= 50:
+        sys.exit('--percent must be between 0 and 50.')
+    out = a.out or os.path.splitext(a.cut)[0] + '_cleaned.cut'
+    report = os.path.splitext(out)[0] + '_report.csv'
+    for p in (out, report):
+        if os.path.exists(p):
+            sys.exit(f'{p} already exists; choose another --out.')
+    new, rows = clean(a.tetrode, a.cut, a.percent, a.mode, a.cut_flagged, a.only_if_better)
+    write_cut(out, new, os.path.splitext(os.path.basename(a.cut))[0])
+    write_report(report, rows)
     print(f'{len(rows)} clusters: {sum(r["removed"] > 0 for r in rows)} cut, '
           f'{sum("two cells" in r["action"] for r in rows)} flagged as possible merges.')
     print('Wrote', out, 'and', report)
