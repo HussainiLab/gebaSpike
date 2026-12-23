@@ -940,7 +940,7 @@ class GLEllipseROI(gl.GLLinePlotItem):
             return bounds, tr
 
     def getArrayRegion(self, data, img, axes=(0, 1), returnMappedCoords=False, **kwds):
-        """Use the position and orientation of this ROI relative to an imageItem
+        r"""Use the position and orientation of this ROI relative to an imageItem
         to pull a slice from an array.
 
         =================== ====================================================
