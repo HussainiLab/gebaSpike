@@ -1,7 +1,7 @@
 import pyqtgraph as pg
 from PyQt5 import QtCore, QtGui, QtWidgets
 import numpy as np
-from exporters import ImageExporter
+from pyqtgraph.exporters import ImageExporter
 from .default_parameters import feature_spike_opacity
 
 
@@ -69,7 +69,7 @@ class CustomViewBox(pg.ViewBox):
 
     def export(self):
         # choose filename to save as
-        save_filename, save_ext = QtWidgets.QFileDialog.getSaveFileName(QtGui.QWidget(), 'Save Scores', '',
+        save_filename, save_ext = QtWidgets.QFileDialog.getSaveFileName(QtWidgets.QWidget(), 'Save Scores', '',
                                                                         'PNG (*.png);;JPG (*.jpg);;TIF (*.tif);;GIF (*.gif)')
 
         if save_filename == '':
@@ -78,7 +78,7 @@ class CustomViewBox(pg.ViewBox):
         # create an exporter instance, as an argument give it
         # the item you wish to export
 
-        if 'GraphicsWindow' in str(self.item):
+        if 'GraphicsLayoutWidget' in str(self.item):
             # get the main plot which occurs at row=1, and column=0
             plotitem = self.item.getItem(0, 0)
             # turn off the infinite line marking where the cursor is
@@ -117,7 +117,7 @@ class PltWidget(pg.PlotWidget):
         super(PltWidget, self).__init__(parent, viewBox=CustomViewBox(window, self))
 
 
-class MultiLine(pg.QtGui.QGraphicsPathItem):
+class MultiLine(QtWidgets.QGraphicsPathItem):
     def __init__(self, x, y, *args, **kwargs):
         """x and y are 2D arrays of shape (Nplots, Nsamples)"""
         self._boundingRect = None
@@ -126,7 +126,7 @@ class MultiLine(pg.QtGui.QGraphicsPathItem):
         connect[:, -1] = 0  # don't draw the segment between each trace
         self.path = pg.arrayToQPath(x.flatten(), y.flatten(), connect.flatten())
 
-        pg.QtGui.QGraphicsPathItem.__init__(self, self.path)
+        QtWidgets.QGraphicsPathItem.__init__(self, self.path)
 
         self.check_function_call = 0
 
@@ -142,7 +142,7 @@ class MultiLine(pg.QtGui.QGraphicsPathItem):
             self.setPen(pg.mkPen('w'))
 
     def shape(self):  # override because QGraphicsPathItem.shape is too expensive.
-        return pg.QtGui.QGraphicsItem.shape(self)
+        return QtWidgets.QGraphicsItem.shape(self)
 
     def boundingRect(self):
         if self._boundingRect is None:

@@ -12,7 +12,7 @@ from .waveform_cut_functions import findSpikeSubsample, get_index_from_cell, \
     find_spikes_crossed, get_max_spikes, get_next_action, get_old_index_from_position, get_grid_dimensions, clear_unit
 import pyqtgraph as pg
 from functools import partial
-from PyQt5 import QtGui
+from PyQt5 import QtWidgets
 from pyqtgraph.Qt import QtCore
 
 
@@ -648,7 +648,7 @@ def mouse_click_event(self, index, ev=None):
     """
 
     # determine if the user used any modifiers (shift, ctrl, etc).
-    modifiers = QtGui.QApplication.keyboardModifiers()
+    modifiers = QtWidgets.QApplication.keyboardModifiers()
 
     if ev.button() == QtCore.Qt.RightButton:
         # open menu

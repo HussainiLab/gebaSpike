@@ -1,5 +1,5 @@
 import setuptools
-from gebaSpike.main import version
+version = '1.2.0'
 
 with open("README.md", "r") as fh:
     long_description = fh.read()
@@ -21,18 +21,18 @@ setuptools.setup(
     packages=pkgs,
     install_requires=
     [
-        'PyQtGraph',
+        'pyqtgraph>=0.13',
         'PyQt5',
         'matplotlib',
         'numpy',
         'scipy',
-        'PyOpenGl',
-        'sklearn',
+        'PyOpenGL',
+        'scikit-learn',
     ],
     package_data={'gebaSpike': ['img/*.png']},
     classifiers=[
-        "Programming Language :: Python :: 3.7 ",
-        "License :: OSI Approved :: GNU General Public License v3 (GPLv3) ",
+        "Programming Language :: Python :: 3",
+        "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
         "Operating System :: OS Independent",
     ],
 )

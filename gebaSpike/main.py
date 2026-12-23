@@ -19,7 +19,7 @@ import time
 import numpy as np
 
 
-version = "1.1.0"
+version = "1.2.0"
 
 
 class MainWindow(QtWidgets.QWidget):
@@ -307,7 +307,7 @@ class MainWindow(QtWidgets.QWidget):
                 spike_parameter_layout.addStretch(1)
 
         if openGL:
-            self.feature_win = pg.GraphicsWindow()
+            self.feature_win = pg.GraphicsLayoutWidget()
             feature_win_layout = QtWidgets.QGridLayout()
             self.feature_win.setLayout(feature_win_layout)
             self.glViewWidget = gl.GLViewWidget()
@@ -318,7 +318,7 @@ class MainWindow(QtWidgets.QWidget):
             self.feature_win = MatplotlibWidget()
             self.feature_win.toolbar.hide()  # hide the toolbar
 
-        self.unit_win = pg.GraphicsWindow()
+        self.unit_win = pg.GraphicsLayoutWidget()
 
         plot_layout = QtWidgets.QHBoxLayout()
         for _object in [self.feature_win, self.unit_win]:

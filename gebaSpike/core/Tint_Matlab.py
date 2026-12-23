@@ -1,7 +1,6 @@
 from __future__ import division, print_function
 import numpy as np
 import struct, os
-import numpy.matlib
 from scipy.io import savemat
 import mmap
 import contextlib
@@ -209,7 +208,7 @@ def getpos(pos_fpath, arena, method='', flip_y=True):
         if method == 'raw':
             return x, y, t, sample_rate
 
-        t = np.divide(t, np.float(timebase))  # converting the frame number from Axona to the time value
+        t = np.divide(t, float(timebase))  # converting the frame number from Axona to the time value
 
         # values that are NaN are set to 1023 in Axona's system, replace these values by NaN's
 
@@ -483,9 +482,9 @@ def ReadEEG(eeg_fname):
             m = m[start_index:stop_index]
 
             if is_eeg:
-                EEG = np.fromstring(m, dtype='>b')
+                EEG = np.frombuffer(m, dtype='>b')
             else:
-                EEG = np.fromstring(m, dtype='<h')
+                EEG = np.frombuffer(m, dtype='<h')
 
             return EEG, int(Fs)
 
@@ -691,7 +690,7 @@ def importspikes(filename):
     with open(filename, 'rb') as f:
         for line in f:
             if 'data_start' in str(line):
-                spike_data = np.fromstring((line + f.read())[len('data_start'):-len('\r\ndata_end\r\n')], dtype='uint8')
+                spike_data = np.frombuffer((line + f.read())[len('data_start'):-len('\r\ndata_end\r\n')], dtype='uint8')
                 break
             elif 'num_spikes' in str(line):
                 num_spikes = int(line.decode(encoding='UTF-8').split(" ")[1])
@@ -711,7 +710,7 @@ def importspikes(filename):
                 # calculating the big-endian and little endian matrices so we can convert from bytes -> decimal
     big_endian_vector = 256 ** np.arange(bytes_per_timestamp - 1, -1, -1)
     little_endian_matrix = np.arange(0, bytes_per_sample).reshape(bytes_per_sample, 1)
-    little_endian_matrix = 256 ** numpy.matlib.repmat(little_endian_matrix, 1, samples_per_spike)
+    little_endian_matrix = 256 ** np.tile(little_endian_matrix, (1, samples_per_spike))
 
     number_channels = 4
 

@@ -4,6 +4,14 @@ This is a Python Package created to spike sort in-vivo electrophysiology data re
 # Requirements
 Since it utilizes PyQt5 as the GUI framework it should be available to a wide variety of Python versions and Operating Systems. However it was only tested on Python 3.7 with Windows 10. I do recommend using the latest version of Python as it makes it easy to download some of these C++ based dependencies. 
 
+# Installation (version 1.2.0 and later)
+Use Python 3.10 or newer, in an environment of its own:
+
+    pip install .
+    python -m gebaSpike
+
+The original 2020 version is kept under the tag `v1.1.0`. It needs older libraries: Python 3.9, `pyqtgraph==0.11.1` and `numpy==1.23.5` work.
+
 # Project Documentation
 [![gebaSpike: Tutorial](https://geba.s3.amazonaws.com/media/projects/gebaspike-python-spike-sorting-software-tintaxona-data/geba_title.png)](https://www.youtube.com/watch?v=QBGdaNWtnZg)
 

@@ -125,7 +125,7 @@ class PopUpCutWindow(QtWidgets.QWidget):
                 parameter_layout.addStretch(1)
 
         # plot layout
-        self.channel_win = pg.GraphicsWindow()
+        self.channel_win = pg.GraphicsLayoutWidget()
         self.channel_plot = self.channel_win.addPlot(row=0, col=0, viewBox=CustomViewBox(self, self.channel_win))
         self.channel_plot.hideAxis('left')  # remove the y-axis
         self.channel_plot.hideAxis('bottom')  # remove the x axis
@@ -139,7 +139,7 @@ class PopUpCutWindow(QtWidgets.QWidget):
 
         self.channel_drag_lines = None
 
-        self.unit_win = pg.GraphicsWindow()
+        self.unit_win = pg.GraphicsLayoutWidget()
         self.unit_plot = self.unit_win.addPlot(row=0, col=0, viewBox=CustomViewBox(self, self.unit_win))
         self.unit_plot.hideAxis('left')  # remove the y-axis
         self.unit_plot.hideAxis('bottom')  # remove the x axis

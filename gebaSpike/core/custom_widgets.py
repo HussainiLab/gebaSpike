@@ -1,7 +1,7 @@
 from pyqtgraph.opengl.GLGraphicsItem import GLGraphicsItem
 import pyqtgraph.opengl as gl
 from pyqtgraph.Point import Point
-from pyqtgraph.Qt import QtGui, QtCore
+from pyqtgraph.Qt import QtGui, QtCore, QtWidgets
 import numpy as np
 from pyqtgraph import functions as fn
 from pyqtgraph.graphicsItems.GraphicsObject import GraphicsObject
@@ -25,7 +25,7 @@ class GLEllipseROI(gl.GLLinePlotItem):
                             stealing clicks from objects behind the ROI. To
                             enable clicking, call
                             roi.setAcceptedMouseButtons(QtCore.Qt.LeftButton).
-                            See QtGui.QGraphicsItem documentation for more
+                            See QtWidgets.QGraphicsItem documentation for more
                             details.
     sigRemoveRequested      Emitted when the user selects 'remove' from the
                             ROI's context menu (if available).
@@ -120,7 +120,7 @@ class GLEllipseROI(gl.GLLinePlotItem):
                 raise TypeError("Positional arguments to setPos() must be numerical.")
             pos = Point(pos, y)
         self.state['pos'] = pos
-        QtGui.QGraphicsItem.setPos(self, pos)
+        QtWidgets.QGraphicsItem.setPos(self, pos)
         if update:
             self.stateChanged(finish=finish)
 
@@ -490,7 +490,7 @@ class GLEllipseROI(gl.GLLinePlotItem):
         return self.mapToParent(self.mapFromScene(pt))
 
     def setSelected(self, s):
-        QtGui.QGraphicsItem.setSelected(self, s)
+        QtWidgets.QGraphicsItem.setSelected(self, s)
         # print "select", self, s
         if s:
             for h in self.handles:
@@ -554,9 +554,9 @@ class GLEllipseROI(gl.GLLinePlotItem):
 
     def getMenu(self):
         if self.menu is None:
-            self.menu = QtGui.QMenu()
+            self.menu = QtWidgets.QMenu()
             self.menu.setTitle("ROI")
-            remAct = QtGui.QAction("Remove ROI", self.menu)
+            remAct = QtWidgets.QAction("Remove ROI", self.menu)
             remAct.triggered.connect(self.removeClicked)
             self.menu.addAction(remAct)
             self.menu.remAct = remAct
@@ -1179,7 +1179,7 @@ class Handle(UIGraphicsItem):
             # ev.ignore()
 
     def buildMenu(self):
-        menu = QtGui.QMenu()
+        menu = QtWidgets.QMenu()
         menu.setTitle("Handle")
         self.removeAction = menu.addAction("Remove handle", self.removeClicked)
         return menu
